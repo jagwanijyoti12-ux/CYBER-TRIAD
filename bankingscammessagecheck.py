@@ -1,27 +1,24 @@
+from flask import Flask, request, jsonify
+from flask_cors import CORS
 import re
 from urllib.parse import urlparse
 
-# Official Bank Senders (Example – India)
+app = Flask(__name__)
+CORS(app)
+
+# Official Bank Senders (India Example)
 official_senders = [
     "SBIINB", "HDFCBK", "ICICIB", "AXISBK", "PNBSMS", "BOBSMS", "CANBNK",
-    "UNIONB", "KOTAKB", "IDFCFB"
+    "UNIONB", "KOTAKB", "IDFCFB",
 ]
 
 official_domains = [
-    "sbi.co.in",
-    "hdfcbank.com",
-    "icicibank.com",
-    "axisbank.com",
-    "pnbindia.in",
-    "bankofbaroda.in",
-    "canarabank.com",
-    "unionbankofindia.co.in",
-    "kotak.com",
-    "idfcfirstbank.com",
-    "indusind.com",
-    "yesbank.in",
-    "federalbank.co.in",
-    "rblbank.com"
+    "sbi.co.in", "hdfcbank.com", "icicibank.com",
+    "axisbank.com", "pnbindia.in", "bankofbaroda.in",
+    "canarabank.com", "unionbankofindia.co.in",
+    "kotak.com", "idfcfirstbank.com",
+    "indusind.com", "yesbank.in",
+    "federalbank.co.in", "rblbank.com"
 ]
 
 def banking_scam_detector(message, sender):
@@ -30,17 +27,12 @@ def banking_scam_detector(message, sender):
     reasons = []
     msg = message.lower()
 
-    print("\n--- Source Analysis ---")
-
-    # 📱 1️⃣ Check Sender ID
+    # 1️⃣ Sender Check
     if sender.upper() not in official_senders:
         score += 3
         reasons.append("Message not from official bank sender ID")
-        print("⚠ Sender not recognized as official bank:", sender)
-    else:
-        print("✅ Official Bank Sender:", sender)
 
-    # 🏦 Banking Keywords
+    # 2️⃣ Banking Keywords
     banking_words = [
         "account suspended", "update kyc",
         "unauthorized transaction",
@@ -53,7 +45,7 @@ def banking_scam_detector(message, sender):
             score += 2
             reasons.append(f"Suspicious keyword: '{word}'")
 
-    # 🔗 2️⃣ Extract & Check Link Source
+    # 3️⃣ Link Check
     links = re.findall(r'https?://[^\s]+|www\.[^\s]+', msg)
 
     if links:
@@ -64,31 +56,19 @@ def banking_scam_detector(message, sender):
             parsed = urlparse(link)
             domain = parsed.netloc.lower()
 
-            print("\n🌐 Link Found:", link)
-            print("Domain Source:", domain)
-
             if not any(real in domain for real in official_domains):
-                score += 3
+                score += 1
                 reasons.append("Link not from official bank domain")
-                print("⚠ Link domain not official bank")
-            else:
-                print("✅ Official Bank Domain")
 
-    # 🔢 3️⃣ OTP Detection
+    # 4️⃣ OTP Detection
     otp_match = re.search(r"\b\d{4,6}\b", msg)
 
     if otp_match:
-        otp = otp_match.group()
-        print("\n🔢 OTP Found:", otp)
-
         if sender.upper() not in official_senders:
-            score += 3
+            score += 1
             reasons.append("OTP received from unknown sender")
-            print("⚠ OTP source suspicious")
-        else:
-            print("✅ OTP from official sender")
 
-    # ⚠ Urgency Words
+    # 5️⃣ Urgency Words
     urgency_words = ["urgent", "immediately", "within 24 hours", "legal action"]
     for word in urgency_words:
         if word in msg:
@@ -106,15 +86,21 @@ def banking_scam_detector(message, sender):
     return result, score, reasons
 
 
-# 🔍 Run Program
-sender = input("Enter Sender ID (e.g., SBIINB): ")
-message = input("Enter Message: ")
+# 🔥 API Route
+@app.route("/check", methods=["POST"])
+def check_message():
+    data = request.json
+    message = data.get("message", "")
+    sender = data.get("sender", "")
 
-result, score, reasons = banking_scam_detector(message, sender)
+    result, score, reasons = banking_scam_detector(message, sender)
 
-print("\n--- Final Result ---")
-print("Result:", result)
-print("Risk Score:", score)
-print("Reasons:")
-for r in reasons:
-    print("-", r)
+    return jsonify({
+        "result": result,
+        "score": score,
+        "reasons": reasons
+    })
+
+
+if __name__ == "__main__":
+    app.run(debug=True)

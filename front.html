@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Banking Scam Detector</title>
+    <link rel="stylesheet" href="front2.css">
+</head>
+<body>
+
+<div class="container">
+    <h2>Banking Scam Detector</h2>
+
+    <input type="text" id="senderInput" placeholder="Enter Sender ID (e.g., SBIINB)">
+    <textarea id="messageInput" placeholder="Enter Message"></textarea>
+
+    <button onclick="checkMessage()">Check Message</button>
+
+    <div id="output"></div>
+</div>
+
+<script>
+function checkMessage() {
+    const message = document.getElementById("messageInput").value;
+    const sender = document.getElementById("senderInput").value;
+
+    fetch("http://127.0.0.1:5000/check", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            message: message,
+            sender: sender
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        let output = `
+            <h3>${data.result}</h3>
+            <p><strong>Risk Score:</strong> ${data.score}</p>
+            <p><strong>Reasons:</strong></p>
+            <ul>
+                ${data.reasons.map(r => `<li>${r}</li>`).join("")}
+            </ul>
+        `;
+        document.getElementById("output").innerHTML = output;
+    })
+    .catch(error => {
+        document.getElementById("output").innerHTML = "Error connecting to server!";
+    });
+}
+</script>
+
+</body>
+</html>
